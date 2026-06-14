@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>S.O.U Viçosa Mobile</title>
+    <style>
+        :root {
+            --azul-escuro: #0b1f44;
+            --azure: #00b4d8;
+            --turquesa: #00c897;
+            --branco: #ffffff;
+        }
+        body { 
+            font-family: sans-serif; 
+            margin: 0; 
+            padding: 0; 
+            background-color: var(--branco); 
+            color: var(--azul-escuro); 
+            display: flex; 
+            flex-direction: column; 
+            min-height: 100vh; 
+        }
+        .header { 
+            background-color: var(--azul-escuro); 
+            color: var(--branco); 
+            padding: 20px; 
+            text-align: center; 
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1); 
+        }
+        .header h1 { 
+            margin: 0; 
+            font-size: 1.5rem; 
+            font-weight: 800; 
+        }
+        .container { 
+            padding: 30px 20px; 
+            flex: 1; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+        }
+        h2 { 
+            color: var(--azure); 
+            text-align: center; 
+            margin-top: 0; 
+        }
+        h3 { 
+            color: var(--azul-escuro); 
+            font-size: 1rem; 
+            text-align: center; 
+            font-weight: normal; 
+            margin-bottom: 30px; 
+            max-width: 400px;
+        }
+        .form-group { 
+            width: 100%; 
+            max-width: 400px; 
+            margin-bottom: 25px; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 10px; 
+        }
+        label { 
+            font-weight: bold; 
+            color: var(--azure); 
+        }
+        select, input[type="file"] { 
+            width: 100%; 
+            padding: 16px; 
+            font-size: 16px; 
+            border-radius: 8px; 
+            border: 2px solid var(--azure); 
+            background-color: var(--branco); 
+            color: var(--azul-escuro); 
+            box-sizing: border-box; 
+            outline: none; 
+        }
+        select:focus, input[type="file"]:focus { 
+            border-color: var(--azul-escuro); 
+        }
+        input[type="file"]::file-selector-button {
+            background-color: var(--azul-escuro);
+            color: var(--branco);
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-right: 15px;
+        }
+        button { 
+            width: 100%; 
+            max-width: 400px; 
+            background-color: var(--turquesa); 
+            color: var(--branco); 
+            border: none; 
+            padding: 18px; 
+            border-radius: 8px; 
+            font-size: 18px; 
+            font-weight: bold; 
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2); 
+            margin-top: 10px; 
+            cursor: pointer; 
+        }
+        button:active { 
+            background-color: var(--azure); 
+            transform: translateY(2px); 
+            box-shadow: 0 2px 3px rgba(0,0,0,0.2); 
+        }
+        #status { 
+            width: 100%; 
+            max-width: 400px; 
+            margin-top: 20px; 
+            padding: 15px; 
+            border-radius: 8px; 
+            font-weight: bold; 
+            text-align: center; 
+            box-sizing: border-box; 
+            display: none; 
+        }
+        .rodape { 
+            background-color: var(--azul-escuro); 
+            color: var(--branco); 
+            text-align: center; 
+            padding: 20px 15px; 
+            width: 100%; 
+            box-sizing: border-box; 
+            margin-top: auto; 
+            box-shadow: 0 -4px 6px rgba(0,0,0,0.1);
+        }
+        .rodape p { 
+            margin: 0; 
+            font-size: 0.95rem; 
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Sistema de Ocorrências Urbanas - Viçosa</h1>
+    </div>
+
+    <div class="container">
+        <h2>Registro de Ocorrência</h2>
+        <h3>Selecione o tipo de ocorrência e anexe uma foto. A localização será registrada via GPS.</h3>
+        
+        <div class="form-group">
+            <label for="tipo">Selecione o tipo de ocorrência:</label>
+            <select id="tipo">
+                <option value="1">1: Buracos</option>
+                <option value="2">2: Descarte irregular de resíduos</option>
+                <option value="3">3: Falhas de iluminação e sinalização pública</option>
+                <option value="4">4: Alagamentos</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="foto">Registrar evidência fotográfica:</label>
+            <input type="file" id="foto" accept="image/*" capture="environment">
+        </div>
+
+        <button onclick="enviarOcorrencia()">Capturar GPS e Enviar</button>
+        <div id="status"></div>
+    </div>
+
+    <div class="rodape">
+        <p>S.O.U - Viçosa, 2026.<br>Desenvolvido no SmartCamp 2026</p>
+    </div>
+
+    <script>
+        const baseUrl = "https://luyxslhdqcwifibiinmp.supabase.co";
+        const dbUrl = baseUrl + "/rest/v1/totem_dados";
+        const storageUrl = baseUrl + "/storage/v1/object/ocorrencias/";
+        const publicStorageUrl = baseUrl + "/storage/v1/object/public/ocorrencias/";
+        const supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx1eXhzbGhkcWN3aWZpYmlpbm1wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEzMzE5NzUsImV4cCI6MjA5NjkwNzk3NX0.-HJOxiinUyiuaKmeLnyVcRFruzbzO9HsepGcvBIl0tc";
+
+        function enviarOcorrencia() {
+            const statusDiv = document.getElementById("status");
+            statusDiv.style.display = "block";
+            statusDiv.style.backgroundColor = "#fff3cd";
+            statusDiv.style.color = "#856404";
+            statusDiv.innerText = "Requisitando localização do hardware...";
+
+            if (!navigator.geolocation) {
+                statusDiv.style.backgroundColor = "#f8d7da";
+                statusDiv.style.color = "#721c24";
+                statusDiv.innerText = "Geolocalização não suportada.";
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(async (position) => {
+                const lat = position.coords.latitude;
+                const lon = position.coords.longitude;
+                const dropdown = document.getElementById("tipo");
+                const tipoTexto = dropdown.options[dropdown.selectedIndex].text;
+                
+                const fileInput = document.getElementById("foto");
+                const file = fileInput.files[0];
+                let imageUrl = "";
+
+                try {
+                    if (file) {
+                        statusDiv.innerText = "Realizando upload da evidência fotográfica...";
+                        const timestamp = Date.now();
+                        const fileName = timestamp + "_" + file.name.replace(/[^a-zA-Z0-9.]/g, "_");
+                        
+                        const imgResponse = await fetch(storageUrl + fileName, {
+                            method: "POST",
+                            headers: {
+                                "apikey": supabaseKey,
+                                "Authorization": "Bearer " + supabaseKey,
+                                "Content-Type": file.type
+                            },
+                            body: file
+                        });
+
+                        if (!imgResponse.ok) {
+                            throw new Error("Falha no upload da imagem.");
+                        }
+
+                        imageUrl = publicStorageUrl + fileName;
+                    }
+
+                    let descricaoFormatada = "Tipo: " + tipoTexto + " | Lugar: Capturado via GPS Mobile";
+                    if (imageUrl !== "") {
+                        descricaoFormatada += " | Imagem: " + imageUrl;
+                    }
+
+                    const payload = {
+                        latitude: lat,
+                        longitude: lon,
+                        descricao: descricaoFormatada
+                    };
+
+                    statusDiv.innerText = "Processando validação espacial e gravação...";
+                    
+                    const response = await fetch(dbUrl, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "apikey": supabaseKey,
+                            "Authorization": "Bearer " + supabaseKey
+                        },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (response.ok) {
+                        statusDiv.style.backgroundColor = "#d4edda";
+                        statusDiv.style.color = "#155724";
+                        statusDiv.innerText = "Sucesso! Ocorrência tratada e salva no banco.";
+                        fileInput.value = "";
+                    } else {
+                        const errorData = await response.json();
+                        statusDiv.style.backgroundColor = "#f8d7da";
+                        statusDiv.style.color = "#721c24";
+                        statusDiv.innerText = "Bloqueio do Sistema: " + (errorData.message || response.status);
+                    }
+                } catch (error) {
+                    statusDiv.style.backgroundColor = "#f8d7da";
+                    statusDiv.style.color = "#721c24";
+                    statusDiv.innerText = "Erro estrutural de conexão: " + error.message;
+                }
+            }, (error) => {
+                statusDiv.style.backgroundColor = "#f8d7da";
+                statusDiv.style.color = "#721c24";
+                statusDiv.innerText = "Falha na aquisição do satélite: " + error.message;
+            }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+        }
+    </script>
+</body>
+</html>
