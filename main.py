@@ -21,7 +21,6 @@ st.set_page_config(page_title="S.O.U - Viçosa", layout="wide")
 with open("logo_sou.png", "rb") as image_file:
     img_base64 = base64.b64encode(image_file.read()).decode()
 
-# Injeção de CSS e HTML com a imagem processada em base64 e classe do rodapé
 st.markdown(f"""
 <style>
     .barra-superior {{
@@ -79,23 +78,21 @@ st.markdown(f"""
 
 st_autorefresh(interval=5000, key="atualizacao_totem")
 
-# Requisição GET para obter os dados do banco
 response = requests.get(SUPABASE_URL, headers=headers)
 
 if response.status_code == 200:
     dados = response.json()
     
     if dados:
-        # Conversão para DataFrame do Pandas e conversão de data
         df = pd.DataFrame(dados)
         if 'created_at' in df.columns:
             df['created_at'] = pd.to_datetime(df['created_at'])
             
-        # Tratamento da ausência da coluna caso registros antigos não possuam a variável
-        if 'status' not in df.columns:
-            df['status'] = 'Em aberto'
+        if 'status' not in df.columns: df['status'] = 'Em aberto'
+        if 'tipo' not in df.columns: df['tipo'] = 'Não informado'
+        if 'lugar' not in df.columns: df['lugar'] = 'Não informado'
+        if 'descricao' not in df.columns: df['descricao'] = ''
         
-        # Determina as variáveis espaciais lendo a sessão antes da renderização
         zoom_inicial = 14
         centro_mapa = [df['latitude'].iloc[0], df['longitude'].iloc[0]]
         
@@ -106,76 +103,68 @@ if response.status_code == 200:
                 centro_mapa = [df['latitude'].iloc[idx], df['longitude'].iloc[idx]]
                 zoom_inicial = 18
         
-        # Criação do layout redimensionado em duas colunas (Mapa expandido e Tabela)
+        # Renderização do Mapa e Tabela
         col1, col2 = st.columns([3, 1])
         
         with col1:
             st.subheader("Visualização Espacial")
             m = folium.Map(location=centro_mapa, zoom_start=zoom_inicial)
-            
-            # Adiciona marcadores no mapa baseado nos registros do banco
             for _, row in df.iterrows():
-                descricao_str = str(row['descricao'])
+                tipo_str = str(row['tipo'])
                 status_str = str(row['status'])
-                cor_marcador = 'gray'
                 
-                if 'Tipo: 1' in descricao_str:
-                    cor_marcador = 'brown'
-                elif 'Tipo: 2' in descricao_str:
-                    cor_marcador = 'green'
-                elif 'Tipo: 3' in descricao_str:
-                    cor_marcador = 'lightgray'
-                elif 'Tipo: 4' in descricao_str:
-                    cor_marcador = 'blue'
-                    
-                if status_str == 'Resolvido':
-                    cor_marcador = 'black'
-                    
-                popup_texto = f"ID: {row['id']}<br>Código: {row['descricao']}<br>Status: {status_str}<br>Data: {row['created_at']}"
+                # Lógica de cores do marcador
+                cor_marcador = 'gray'
+                if '1' in tipo_str: cor_marcador = 'brown'
+                elif '2' in tipo_str: cor_marcador = 'green'
+                elif '3' in tipo_str: cor_marcador = 'yellow'
+                elif '4' in tipo_str: cor_marcador = 'blue'
+                
+                if status_str == 'Resolvido': cor_marcador = 'black'
                 
                 folium.CircleMarker(
-                    location=[row['latitude'], row['longitude']],
-                    radius=8,
-                    color=cor_marcador,
-                    fill=True,
-                    fill_color=cor_marcador,
-                    fill_opacity=0.9,
-                    popup=popup_texto,
-                    tooltip=f"Totem Código {row['descricao']}"
+                    location=[row['latitude'], row['longitude']], 
+                    radius=8, 
+                    color=cor_marcador, 
+                    fill=True, 
+                    fill_color=cor_marcador, 
+                    fill_opacity=1.0, 
+                    popup=f"ID: {row['id']}<br>Tipo: {tipo_str}<br>Status: {status_str}<br>Data: {row['created_at'].strftime('%d/%m/%Y %H:%M')}"
                 ).add_to(m)
-            
-            # Renderiza o mapa na interface com altura expandida e largura dinâmica
             st_folium(m, height=700, use_container_width=True, key="mapa_folium")
             
         with col2:
             st.subheader("Registros Cadastrados")
-            st.dataframe(
-                df[['id', 'descricao', 'status', 'created_at']], 
-                use_container_width=True,
-                hide_index=True,
-                on_select="rerun",
-                selection_mode="single-row",
-                key="tabela_selecao",
-                column_config={
-                    "id": st.column_config.NumberColumn("ID", format="%d"),
-                    "descricao": st.column_config.TextColumn("Classificação"),
-                    "status": st.column_config.TextColumn("Status"),
-                    "created_at": st.column_config.DatetimeColumn("Data e Hora", format="DD/MM/YYYY - HH:mm")
-                }
-            )
-            
-            # Botão para atualizar a página e buscar novos inputs do hardware
-            if st.button("Atualizar Dados"):
-                st.rerun()
+            st.dataframe(df[['id', 'tipo', 'lugar', 'status', 'created_at']], use_container_width=True, hide_index=True, on_select="rerun", selection_mode="single-row", key="tabela_selecao")
+            if st.button("Atualizar Dados"): st.rerun()
+
+        # --- BLOCO DO DASHBOARD ---
+        st.divider()
+        st.subheader("Painel de Indicadores")
+        total_abertas = df[df['status'] == 'Em aberto'].shape[0]
+        total_resolvidas = df[df['status'] == 'Resolvido'].shape[0]
+
+        # Métricas Gerais
+        col_met1, col_met2 = st.columns(2)
+        col_met1.metric("Ocorrências Abertas", total_abertas)
+        col_met2.metric("Ocorrências Resolvidas", total_resolvidas)
+        
+        # Métricas por Tipo
+        st.write("#### Contagem por Categoria")
+        contagem_tipos = df['tipo'].value_counts()
+        cols_tipos = st.columns(len(contagem_tipos) if len(contagem_tipos) > 0 else 1)
+        for i, (tipo, qtd) in enumerate(contagem_tipos.items()):
+            cols_tipos[i].metric(tipo, qtd)
+        # --- FIM DO DASHBOARD ---
+        
     else:
         st.info("Nenhum dado registrado no banco de dados até o momento.")
 else:
     st.error(f"Falha na comunicação com o Supabase. Status: {response.status_code}")
 
-# Injeção do HTML do rodapé
 st.markdown("""
 <div class="rodape">
-    <p>S.O.U - Viçosa, 2026.<br>Desenvolvido no SmartCamp 2026  </p>
+    <p>S.O.U - Viçosa, 2026.<br>Desenvolvido no SmartCamp 2026</p>
     <p>Contato: <a href="mailto:souvicosa@gmail.com" style="color: #00b4d8; text-decoration: none;">souvicosa@gmail.com</a></p>
 </div>
 """, unsafe_allow_html=True)
